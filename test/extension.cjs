@@ -47,6 +47,8 @@ const dir = path.resolve(process.argv[2] || path.join(__dirname, ".."));
     await seed({language:"ja",extractHistory:history});
     await p.reload();
     await race(1);
+    assert(await p.isHidden("#getStarted"));
+    assert(await p.isDisabled("#btnExtract"));
     assert.match(await preview(),/着順/);
     await format("json");
     console.log("JSON");

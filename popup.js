@@ -1331,7 +1331,7 @@
   function showExtractSuccessFromHistory(entry) {
     statusBanner.className = "status-banner supported";
     statusText.textContent = tr("履歴から復元", "Restored from history");
-    btnExtract.disabled = false;
+    if (getStarted) getStarted.style.display = "none";
 
     raceName.textContent = entry.raceName;
     const details = [entry.date, entry.track, entry.raceNumber]
