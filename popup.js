@@ -120,37 +120,168 @@
   const historyList = document.getElementById("historyList");
   const btnClearHistory = document.getElementById("btnClearHistory");
 
+  const englishUI = {
+    "日本語": "日本語",
+    "出力設定": "Export settings · Pro",
+    "メイン表の列・馬名は固定": "Main table columns (horse name required)",
+    "自作の指示文（AI で選択）": "Your instructions (select Custom under AI)",
+    "端末に保存": "Save on this device",
+    "ページを確認中...": "Checking page…",
+    "👈 まずは出馬表のページを開いてください": "Open a Japanese racecard to begin",
+    "この拡張は": "Use a",
+    "netkeiba / JRA 公式のレースページ": "netkeiba or JRA race page",
+    "で使います。": ".",
+    "下のボタンから今日のレース一覧を開いて、気になるレースを選んでください。": "Choose a race from today’s listings below.",
+    "今日の地方競馬を開く": "Regional races (NAR)",
+    "今日の中央競馬を開く": "National races (JRA)",
+    "📖 使い方をもう少し詳しく見る": "📖 Read the guide",
+    "出力フォーマット": "Output format",
+    "AI 分析用": "AI",
+    "AI プロンプト": "AI prompts",
+    "生成したプロンプトを ChatGPT / Claude に貼り付けて使います": "Paste the prompt into ChatGPT or Claude.",
+    "Free プラン": "Free",
+    "キーを入力": "Enter key",
+    "Pro にアップグレード": "Upgrade to Pro",
+    "Pro プラン": "Pro",
+    "解除": "Deactivate",
+    "認証": "Activate",
+    "キャンセル": "Cancel",
+    "ライセンスキーを購入 →": "Buy a license →",
+    "Pro プランのご案内": "About Pro",
+    "複数レースを収集してまとめて出力（今日の1本を選ぶ）": "Collect and export multiple races together",
+    "AI プロンプト無制限（無料は月 3 回）": "Unlimited AI prompts (Free allows 3 copies per month)",
+    "専用プロンプト 6 種・自作の指示文を保存": "Six Pro prompts and your own saved instructions",
+    "CSV・JSON 出力、列の選択": "CSV, JSON and column selection",
+    "拡張データ：調教師・馬体重・血統・前走成績": "Extra data including trainers, body weight, pedigree and past races",
+    "買い切り": "one-time",
+    "月額なし。決済前に販売ページで価格をご確認ください。": "No subscription. Confirm the price on Payhip before purchase.",
+    "Pro を購入する →": "Buy Pro →",
+    "決済は Payhip（海外の決済代行）。カード情報が拡張に渡ることはありません。": "Payhip handles checkout. This extension never receives your card details.",
+    "購入済みの方：キーを入力": "Already purchased? Enter your key",
+    "閉じる": "Close",
+    "データ抽出": "Extract data",
+    "クリップボードにコピー": "Copy to clipboard",
+    "CSV ダウンロード": "Download CSV",
+    "+ このレースを収集に追加": "+ Add this race",
+    "📋 収集リスト": "📋 Collection",
+    "クリア": "Clear",
+    "まとめて出力（コピー）": "Copy all races",
+    "現在のフォーマットで結合してコピーします": "Uses your selected output format.",
+    "プレビュー": "Preview",
+    "抽出履歴": "Recent races",
+    "📖 使い方ガイド（どのページで使う？）": "📖 Guide",
+    "DOM 読み取り専用 — データは外部送信されません": "Race data stays on your device."
+};
+  const prefs = { hidden: [], prompt: "", en: false };
+  const tr = (ja, en) => prefs.en ? en : ja;
+  const englishPrompts = {
+    general: "Compare the runners, surface, distance and likely pace. Explain the strongest evidence and uncertainties.",
+    checklist_verdict: "Check whether the favorite is unchanged, final win odds are 1.5–2.0, odds fell less than 30%, and the class rise is below two levels. Mark each pass, fail or unknown. Pass on the race for any failure or missing required evidence.",
+    pace: "Describe the likely pace, early leaders, closers and how the draw could change the outcome.",
+    longshot: "Identify any overlooked runners. Give supporting evidence and counterarguments for each.",
+    blood: "Assess pedigree suitability for this distance and surface, identifying missing pedigree data.",
+    bias: "Assess possible track and draw bias. Explain what evidence from other races would be needed.",
+    review: "Review the result, pace, positions, final section and margins. Distinguish facts from interpretation.",
+    nextrun: "Identify runners worth following next time and state which conditions would change your assessment."
+  };
+  function refreshOutput() {
+    if (currentFormat === "ai") renderAITemplates();
+    if (!extractedData) return;
+    formattedOutput = formatData(extractedData, currentFormat);
+    showPreview(formattedOutput);
+  }
+
+  async function setupPreferences() {
+    const saved = await chrome.storage.local.get(["language","outputPrefs","lastFormat","lastTemplate"]);
+    const lang = document.getElementById("language");
+    prefs.en = saved.language ? saved.language === "en" : chrome.i18n.getUILanguage().startsWith("en");
+    lang.value = document.documentElement.lang = prefs.en ? "en" : "ja";
+    document.querySelector(".version").textContent = "v" + chrome.runtime.getManifest().version;
+    if (prefs.en) {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const key = node.data.trim();
+        if (Object.hasOwn(englishUI, key)) node.data = node.data.replace(key, englishUI[key]);
+      }
+      licenseKeyInput.placeholder = "License key";
+    }
+    lang.onchange = async () => {
+      await chrome.storage.local.set({ language: lang.value });
+      location.reload();
+    };
+    if (Array.isArray(saved.outputPrefs?.hidden)) prefs.hidden = saved.outputPrefs.hidden;
+    prefs.prompt = saved.outputPrefs?.prompt || "";
+    const prompt = document.getElementById("instructions");
+    prompt.value = prefs.prompt;
+    const columns = document.getElementById("columns");
+    for (const [key, labels] of Object.entries(RaceExport.fields)) {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = key;
+      box.disabled = key === "horseName";
+      box.checked = box.disabled || !prefs.hidden.includes(key);
+      label.append(box, tr(...labels));
+      columns.append(label);
+    }
+    document.querySelector("#prefs summary").onclick = e => {
+      if (isPro) return;
+      e.preventDefault();
+      showUpgradeCard({kind:"settings"});
+    };
+    const status = document.getElementById("saveStatus");
+    document.getElementById("options").oninput = () => status.textContent = "";
+    document.getElementById("savePrefs").onclick = async () => {
+      if (!isPro) return;
+      const hidden = Array.from(columns.querySelectorAll("input:not(:checked)"), b => b.value);
+      const outputPrefs = {hidden, prompt:prompt.value.trim()};
+      try {
+        await chrome.storage.local.set({ outputPrefs });
+        Object.assign(prefs, outputPrefs);
+        status.textContent = tr("保存済み","Saved");
+        refreshOutput();
+      } catch {
+        status.textContent = tr("保存できませんでした","Could not save");
+      }
+    };
+    if (saved.lastTemplate && (isPro || AI_TEMPLATES[saved.lastTemplate]?.free))
+      currentAITemplate = saved.lastTemplate;
+    const last = Array.from(formatBtns).find(b => b.dataset.format === saved.lastFormat);
+    if (last && (isPro || !last.classList.contains("pro-only"))) last.click();
+  }
+
   // --- Supported URL patterns ---
-  const SUPPORTED_SITES = [
+  const supportedSites = () => [
     {
       pattern: /^https:\/\/race\.netkeiba\.com\/race\/shutuba\.html/,
       site: "netkeiba.com",
-      type: "出馬表",
+      type: tr("出馬表", "Racecard"),
     },
     {
       pattern: /^https:\/\/race\.netkeiba\.com\/race\/result\.html/,
       site: "netkeiba.com",
-      type: "レース結果",
+      type: tr("レース結果", "Results"),
     },
     {
       pattern: /^https:\/\/nar\.netkeiba\.com\/race\/shutuba\.html/,
-      site: "netkeiba.com (地方)",
-      type: "出馬表",
+      site: tr("netkeiba.com (地方)", "netkeiba.com (NAR)"),
+      type: tr("出馬表", "Racecard"),
     },
     {
       pattern: /^https:\/\/nar\.netkeiba\.com\/race\/result\.html/,
-      site: "netkeiba.com (地方)",
-      type: "レース結果",
+      site: tr("netkeiba.com (地方)", "netkeiba.com (NAR)"),
+      type: tr("レース結果", "Results"),
     },
     {
       pattern: /^https:\/\/www\.jra\.go\.jp\/JRADB\/accessD\.html/,
-      site: "JRA 公式",
-      type: "出馬表",
+      site: tr("JRA 公式", "JRA"),
+      type: tr("出馬表", "Racecard"),
     },
     {
       pattern: /^https:\/\/www\.jra\.go\.jp\/JRADB\/accessS\.html/,
-      site: "JRA 公式",
-      type: "レース結果",
+      site: tr("JRA 公式", "JRA"),
+      type: tr("レース結果", "Results"),
     },
   ];
 
@@ -182,7 +313,7 @@
           const hint = document.createElement("div");
           hint.id = "purchaseHint";
           hint.className = "purchase-hint";
-          hint.textContent = "ご購入ありがとうございます。メールに届いたライセンスキーを貼り付けてください。";
+          hint.textContent = tr("ご購入ありがとうございます。メールに届いたライセンスキーを貼り付けてください。", "Paste the license key from your purchase email.");
           licenseForm.insertBefore(hint, licenseForm.firstChild);
         }
       }
@@ -192,11 +323,11 @@
   async function activateLicense(key) {
     const trimmedKey = key.trim();
     if (!trimmedKey) {
-      showLicenseError("ライセンスキーを入力してください");
+      showLicenseError(tr("ライセンスキーを入力してください", "Enter your license key."));
       return;
     }
 
-    btnActivate.textContent = "認証中...";
+    btnActivate.textContent = tr("認証中...", "Checking…");
     btnActivate.disabled = true;
 
     // Payhip ライセンスキー形式: 英数字 8 桁 x4（ハイフン区切り）
@@ -213,10 +344,10 @@
       updateProUI();
       hideLicenseError();
     } else {
-      showLicenseError("無効なライセンスキーです。もう一度ご確認ください。");
+      showLicenseError(tr("無効なライセンスキーです。もう一度ご確認ください。", "Invalid key. Please check it."));
     }
 
-    btnActivate.textContent = "認証";
+    btnActivate.textContent = tr("認証", "Activate");
     btnActivate.disabled = false;
   }
 
@@ -225,17 +356,10 @@
     await chrome.storage.local.remove(["licenseKey", "isPro", "activatedAt"]);
     updateFreeUI();
 
-    // Reset to markdown if currently on a pro format
-    if (currentFormat !== "markdown") {
-      currentFormat = "markdown";
-      formatBtns.forEach((b) => b.classList.remove("active"));
-      formatBtns[0].classList.add("active");
-      aiTemplateSection.style.display = "none";
-      if (extractedData) {
-        formattedOutput = formatData(extractedData, currentFormat);
-        showPreview(formattedOutput);
-      }
-    }
+    document.getElementById("prefs").open = false;
+    currentAITemplate = "general";
+    formatBtns[0].click();
+    if (btnCollect?.querySelector(".pro-badge")) btnCollect.querySelector(".pro-badge").style.display = "";
   }
 
   function updateProUI() {
@@ -276,11 +400,11 @@
 
   function showUpgradeCard(context) {
     const kind = context && context.kind ? context.kind : "general";
-    let title = "Pro プランのご案内";
-    if (kind === "csv") title = "CSV 出力は Pro 機能です";
-    else if (kind === "template") title = "「" + (context.label || "この") + "」プロンプトは Pro 機能です";
-    else if (kind === "limit") title = "今月の無料枠（3 回）を使い切りました";
-    else if (kind === "collection") title = "複数レースの収集・一括出力は Pro 機能です";
+    let title = tr("Pro プランのご案内", "About Pro");
+    if (kind === "csv" || kind === "settings") title = tr("この出力機能は Pro 専用です", "This export option requires Pro");
+    else if (kind === "template") title = tr("Pro 専用のプロンプトです", "This prompt requires Pro");
+    else if (kind === "limit") title = tr("今月の無料枠（3 回）を使い切りました", "Monthly free limit reached (3 copies)");
+    else if (kind === "collection") title = tr("複数レースの収集・一括出力は Pro 機能です", "Full collections and batch export require Pro");
     if (ucTitle) ucTitle.textContent = title;
     track("upgrade_card_shown", { context: kind });
     licenseFree.style.display = "none";
@@ -383,6 +507,7 @@
     setupGetStarted();
     setupHistoryUI();
     await loadLicense();
+    await setupPreferences();
     await maybeRestorePurchaseFlow();
     await checkCurrentPage();
     await renderHistory();
@@ -401,7 +526,7 @@
         return;
       }
 
-      const matched = SUPPORTED_SITES.find((s) => s.pattern.test(tab.url));
+      const matched = supportedSites().find((s) => s.pattern.test(tab.url));
       if (matched) {
         setSupported(matched.site, matched.type);
       } else {
@@ -415,7 +540,7 @@
   function setSupported(site, type) {
     if (getStarted) getStarted.style.display = "none";
     statusBanner.className = "status-banner supported";
-    statusText.textContent = "対応ページを検出しました";
+    statusText.textContent = tr("対応ページを検出しました", "Supported page");
 
     siteName.textContent = site;
     pageType.textContent = type;
@@ -430,7 +555,7 @@
     // 「最初に見る画面」になる。行き止まりにせず、対応ページへの入口を出す
     // （アンインストール率 29% への対策・2026/7/23）。
     statusBanner.className = "status-banner unsupported";
-    statusText.textContent = "出馬表のページで使えます";
+    statusText.textContent = tr("出馬表のページで使えます", "Open a supported race page");
     pageInfo.style.display = "none";
     formatSection.style.display = "none";
     btnExtract.disabled = true;
@@ -458,7 +583,7 @@
 
   function setLoading(msg) {
     statusBanner.className = "status-banner loading";
-    statusText.textContent = msg || "抽出中...";
+    statusText.textContent = msg || tr("抽出中...", "Reading…");
     btnExtract.disabled = true;
   }
 
@@ -480,6 +605,7 @@
         formatBtns.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         currentFormat = format;
+        chrome.storage.local.set({lastFormat: format});
 
         // Show/hide AI template selector
         if (format === "ai") {
@@ -512,7 +638,13 @@
     const isResult = extractedData ? !!extractedData.raceInfo?.isResult : false;
     aiTemplateOptions.innerHTML = "";
 
-    for (const [key, tpl] of Object.entries(AI_TEMPLATES)) {
+    const templates = {...AI_TEMPLATES};
+    if (isPro && prefs.prompt) {
+      templates.custom = {label:tr("自作", "Custom"), free:false, forResult:isResult};
+    }
+    if (templates[currentAITemplate]?.forResult !== isResult)
+      currentAITemplate = isResult ? "review" : "general";
+    for (const [key, tpl] of Object.entries(templates)) {
       if (tpl.forResult !== isResult) continue;
 
       const btn = document.createElement("button");
@@ -537,12 +669,7 @@
         hideUpgradeCard();
         track("ai_template_select", { template: key, pro: isPro });
 
-        // Free 版 月次使用回数制限チェック
-        if (!isPro) {
-          const allowed = await checkAndIncrementAiUsage();
-          if (!allowed) return;
-        }
-
+        chrome.storage.local.set({lastTemplate:key});
         // Select this template
         aiTemplateOptions.querySelectorAll(".ai-tpl-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
@@ -562,7 +689,7 @@
   // --- Extract Button ---
   function setupExtractButton() {
     btnExtract.addEventListener("click", async () => {
-      setLoading("データを抽出中...");
+      setLoading(tr("データを抽出中...", "Reading race data…"));
       try {
         const [tab] = await chrome.tabs.query({
           active: true,
@@ -583,27 +710,26 @@
 
         if (data && data.horses && data.horses.length > 0) {
           extractedData = data;
-          formattedOutput = formatData(data, currentFormat);
+          refreshOutput();
           track("extract_success", { horseCount: data.horses.length });
           showExtractSuccess(data);
-          showPreview(formattedOutput);
         } else {
-          showExtractError("データを取得できませんでした。ページを再読み込みしてお試しください。");
+          showExtractError(tr("データを取得できませんでした。ページを再読み込みしてお試しください。", "No data found. Reload the page and try again."));
         }
       } catch (err) {
-        showExtractError("抽出エラー: " + err.message);
+        showExtractError(tr("抽出エラー: ", "Extraction error: ") + err.message);
       }
     });
   }
 
   function showExtractSuccess(data) {
     statusBanner.className = "status-banner supported";
-    statusText.textContent = "抽出完了";
+    statusText.textContent = tr("抽出完了", "Race data ready");
     btnExtract.disabled = false;
 
     // Show race summary
     if (data.raceInfo) {
-      raceName.textContent = data.raceInfo.raceName || "レース名不明";
+      raceName.textContent = data.raceInfo.raceName || tr("レース名不明", "Unknown race");
       const details = [
         data.raceInfo.date,
         data.raceInfo.track,
@@ -615,7 +741,7 @@
         .filter(Boolean)
         .join(" / ");
       raceDetail.textContent = details;
-      horseCount.textContent = `${data.horses.length} 頭`;
+      horseCount.textContent = `${data.horses.length} ${tr("頭","runners")}`;
       raceSummary.classList.add("visible");
     }
 
@@ -638,7 +764,7 @@
     el.id = "pendingDrawNotice";
     el.className = "pending-notice";
     el.textContent =
-      "⚠️ このレースはまだ枠順・出走馬が確定していません。馬番・斤量・馬体重は確定後（前日〜当日）に取得できます。";
+      tr("⚠️ このレースはまだ枠順・出走馬が確定していません。馬番・斤量・馬体重は確定後（前日〜当日）に取得できます。", "Draw pending. Check back later for numbers and weights.");
     raceSummary.parentNode.insertBefore(el, raceSummary.nextSibling);
     track("pending_draw_notice");
   }
@@ -656,9 +782,10 @@
 
       // AI 形式のとき、コピー後に「貼り付けが必要」と伝える補足ラベルを用意
       const isAiFormat = currentFormat === "ai";
+      if (isAiFormat && !isPro && !(await checkAndIncrementAiUsage())) return;
       const copiedLabel = isAiFormat
-        ? "コピー完了！ ChatGPT/Claude に貼り付けてください"
-        : "コピーしました!";
+        ? tr("コピー完了！ ChatGPT/Claude に貼り付けてください", "Copied. Paste into ChatGPT or Claude.")
+        : tr("コピーしました!", "Copied!");
 
       try {
         await navigator.clipboard.writeText(formattedOutput);
@@ -666,7 +793,7 @@
         btnCopy.textContent = copiedLabel;
         btnCopy.classList.add("copied");
         setTimeout(() => {
-          btnCopy.textContent = "クリップボードにコピー";
+          btnCopy.textContent = tr("クリップボードにコピー", "Copy to clipboard");
           btnCopy.classList.remove("copied");
         }, 2000);
       } catch {
@@ -680,7 +807,7 @@
         btnCopy.textContent = copiedLabel;
         btnCopy.classList.add("copied");
         setTimeout(() => {
-          btnCopy.textContent = "クリップボードにコピー";
+          btnCopy.textContent = tr("クリップボードにコピー", "Copy to clipboard");
           btnCopy.classList.remove("copied");
         }, 2000);
       }
@@ -761,13 +888,13 @@
     const key = raceKey(data);
     // raceInfo 欠損で key が空のときは dedupe を諦める（別レース誤判定を防ぐ）。
     if (key && list.some((d) => raceKey(d) === key)) {
-      flashCollect("このレースは収集済みです");
+      flashCollect(tr("このレースは収集済みです", "Already in collection"));
       return;
     }
     list.push(data);
     await saveCollection(list);
     track("collect_add", { count: list.length });
-    flashCollect("追加しました（" + list.length + " レース）");
+    flashCollect(tr("追加しました","Added") + " (" + list.length + ")");
     renderCollection(list);
   }
 
@@ -794,7 +921,7 @@
       const del = document.createElement("button");
       del.className = "collection-item-del";
       del.textContent = "×";
-      del.title = "削除";
+      del.title = tr("削除", "Remove");
       del.addEventListener("click", async () => {
         const cur = await loadCollection();
         const k = raceKey(data);
@@ -812,6 +939,10 @@
 
   // 複数レースを 1 つの出力に結合。
   function buildCombined(list, format) {
+    if (format === "json" && isPro)
+      return JSON.stringify(list.map(data => RaceExport.json(data, prefs)), null, 2);
+    if (format === "ai" && (prefs.en || currentAITemplate === "custom"))
+      return list.map(formatAI).join("\n\n---\n\n");
     if (format === "csv") {
       // Excel を壊さないよう "---" 区切りは使わない（各レースは先頭に # ヘッダ行を持つ）。
       return list.map((d) => formatData(d, "csv")).join("\n\n");
@@ -881,8 +1012,8 @@
         const orig = btnCollectionExport.textContent;
         btnCollectionExport.textContent =
           currentFormat === "ai"
-            ? "コピー完了！ ChatGPT/Claude に貼り付け"
-            : list.length + " レースをコピーしました！";
+            ? tr("コピー完了！ ChatGPT/Claude に貼り付け", "Copied. Paste into your AI chat.")
+            : list.length + tr(" レースをコピーしました！"," races copied");
         btnCollectionExport.classList.add("copied");
         setTimeout(() => {
           btnCollectionExport.textContent = orig;
@@ -897,7 +1028,7 @@
     previewBox.textContent = text;
     const lines = text.split("\n").length;
     const chars = text.length;
-    previewMeta.textContent = `${lines} 行 / ${chars.toLocaleString()} 文字`;
+    previewMeta.textContent = `${lines} ${tr("行","lines")} / ${chars.toLocaleString()} ${tr("文字","chars")}`;
     previewSection.classList.add("visible");
   }
 
@@ -912,7 +1043,7 @@
   const AI_TEMPLATES = {
     // --- 出馬表用テンプレート ---
     general: {
-      label: "総合分析",
+      get label() { return tr("総合分析", "Overview"); },
       forResult: false,
       free: true,
       prompt: (ri) =>
@@ -925,7 +1056,7 @@
     },
     // --- 判断エンジン（ブランドの核「買わない理由を探せ」・ Pro 看板）---
     checklist_verdict: {
-      label: "買う/見送り判定",
+      get label() { return tr("買う/見送り判定", "Checklist"); },
       forResult: false,
       free: false,
       prompt: (ri) =>
@@ -952,7 +1083,7 @@
         `  「※これは"買っていい条件を満たすか"の判定であり、的中保証ではありません。 1 番人気 1.5-2.0 倍でも約 4 割は飛びます。最終判断は自己責任で。」\n\n`,
     },
     pace: {
-      label: "展開予想",
+      get label() { return tr("展開予想", "Pace"); },
       forResult: false,
       free: false,
       prompt: (ri) =>
@@ -965,7 +1096,7 @@
         `5. 展開を踏まえた推奨馬を 3 頭ピックアップ\n\n`,
     },
     longshot: {
-      label: "穴馬発掘",
+      get label() { return tr("穴馬発掘", "Longshots"); },
       forResult: false,
       free: false,
       prompt: (ri) =>
@@ -977,7 +1108,7 @@
         `4. 穴馬を軸にした馬券戦略（単勝・複勝・ワイドなど低リスク馬券）を提案\n\n`,
     },
     blood: {
-      label: "血統分析",
+      get label() { return tr("血統分析", "Pedigree"); },
       forResult: false,
       free: false,
       prompt: (ri) =>
@@ -990,7 +1121,7 @@
         `5. 血統面から推奨する馬を 3 頭ピックアップ\n\n`,
     },
     bias: {
-      label: "馬場バイアス",
+      get label() { return tr("馬場バイアス", "Track bias"); },
       forResult: false,
       free: false,
       prompt: (ri) =>
@@ -1004,7 +1135,7 @@
     },
     // --- レース結果用テンプレート ---
     review: {
-      label: "レース回顧",
+      get label() { return tr("レース回顧", "Review"); },
       forResult: true,
       free: true,
       prompt: (ri) =>
@@ -1016,7 +1147,7 @@
         `4. 次走で狙える馬のピックアップ\n\n`,
     },
     nextrun: {
-      label: "次走注目馬",
+      get label() { return tr("次走注目馬", "Watchlist"); },
       forResult: true,
       free: false,
       prompt: (ri) =>
@@ -1033,7 +1164,10 @@
   let currentAITemplate = "general";
 
   function formatData(data, format) {
+    if (!isPro && ["csv","json"].includes(format)) return formatMarkdown(data);
     switch (format) {
+      case "json":
+        return JSON.stringify(RaceExport.json(data, prefs), null, 2);
       case "markdown":
         return formatMarkdown(data);
       case "csv":
@@ -1057,74 +1191,25 @@
     // 発走時刻・頭数・回り・開催日次は予想の判断材料なので必ず入れる
     const meta = [
       ri.date,
-      ri.postTime ? `${ri.postTime} 発走` : "",
+      ri.postTime ? `${ri.postTime} ${tr("発走","start")}` : "",
       [ri.track, ri.meeting].filter(Boolean).join(" "),
       ([ri.surface, ri.distance].filter(Boolean).join("") || "") +
         (ri.direction ? `(${ri.direction})` : ""),
-      ri.condition ? `馬場:${ri.condition}` : "",
+      ri.condition ? `${tr("馬場","Going")}:${ri.condition}` : "",
       ri.raceClass,
       ri.headCount,
     ]
       .filter(Boolean)
       .join(" | ");
     if (meta) output += `**${meta}**\n\n`;
-    if (ri.prize) output += `本賞金: ${ri.prize}\n\n`;
+    if (ri.prize) output += `${tr("本賞金","Prize")}: ${ri.prize}\n\n`;
 
-    if (isResult) {
-      // Free: 着順, 枠, 馬番, 馬名, 性齢, 斤量, 騎手, タイム, 単勝, 人気
-      // Pro adds: 着差, 通過, 上がり, 馬体重
-      const headers = pro
-        ? ["着順", "枠", "馬番", "馬名", "性齢", "斤量", "騎手", "タイム", "着差", "通過", "上がり", "単勝", "人気", "馬体重"]
-        : ["着順", "枠", "馬番", "馬名", "性齢", "斤量", "騎手", "タイム", "単勝", "人気"];
-      const separator = headers.map(() => "---");
-      output += `| ${headers.join(" | ")} |\n`;
-      output += `| ${separator.join(" | ")} |\n`;
-
-      for (const h of data.horses) {
-        const row = pro
-          ? [
-              h.finishPosition || "", h.bracketNumber || "", h.horseNumber || "",
-              h.horseName || "", h.sexAge || "", h.weight || "", h.jockey || "",
-              h.time || "", h.margin || "", h.passage || "", h.lastThreeF || "",
-              h.odds || "", h.popularity || "", h.bodyWeight || "",
-            ]
-          : [
-              h.finishPosition || "", h.bracketNumber || "", h.horseNumber || "",
-              h.horseName || "", h.sexAge || "", h.weight || "", h.jockey || "",
-              h.time || "", h.odds || "", h.popularity || "",
-            ];
-        output += `| ${row.join(" | ")} |\n`;
-      }
-    } else {
-      // Free: 枠, 馬番, 馬名, 性齢, 斤量, 騎手, 単勝, 人気
-      // Pro adds: 調教師, 馬体重
-      const headers = pro
-        ? ["枠", "馬番", "馬名", "性齢", "斤量", "騎手", "調教師", "馬体重", "単勝", "人気"]
-        : ["枠", "馬番", "馬名", "性齢", "斤量", "騎手", "単勝", "人気"];
-      const separator = headers.map(() => "---");
-      output += `| ${headers.join(" | ")} |\n`;
-      output += `| ${separator.join(" | ")} |\n`;
-
-      for (const h of data.horses) {
-        const row = pro
-          ? [
-              h.bracketNumber || "", h.horseNumber || "", h.horseName || "",
-              h.sexAge || "", h.weight || "", h.jockey || "", h.trainer || "",
-              h.bodyWeight || "", h.odds || "", h.popularity || "",
-            ]
-          : [
-              h.bracketNumber || "", h.horseNumber || "", h.horseName || "",
-              h.sexAge || "", h.weight || "", h.jockey || "",
-              h.odds || "", h.popularity || "",
-            ];
-        output += `| ${row.join(" | ")} |\n`;
-      }
-    }
+    output += RaceExport.table(data, pro, prefs);
 
     // Pedigree (Pro only)
     if (pro && data.horses.some((h) => h.sire || h.dam || h.damSire)) {
-      output += `\n### 血統\n\n`;
-      output += `| 馬番 | 馬名 | 父 | 母 | 母父 |\n`;
+      output += prefs.en ? "\n### Pedigree\n" : `\n### 血統\n\n`;
+      output += prefs.en ? "| Horse No. | Horse | Sire | Dam | Damsire |\n" : `| 馬番 | 馬名 | 父 | 母 | 母父 |\n`;
       output += `| --- | --- | --- | --- | --- |\n`;
       for (const h of data.horses) {
         output += `| ${h.horseNumber || ""} | ${h.horseName || ""} | ${h.sire || "-"} | ${h.dam || "-"} | ${h.damSire || "-"} |\n`;
@@ -1133,14 +1218,14 @@
 
     // Previous races (Pro only, JRA)
     if (pro && data.horses.some((h) => h.prevResults && h.prevResults.length > 0)) {
-      output += `\n### 前走成績\n\n`;
-      output += `| 馬番 | 馬名 | 前走 | 2 走前 | 3 走前 | 4 走前 |\n`;
+      output += prefs.en ? "\n### Previous races\n" : `\n### 前走成績\n\n`;
+      output += prefs.en ? "| Horse No. | Horse | Last | 2 back | 3 back | 4 back |\n" : `| 馬番 | 馬名 | 前走 | 2 走前 | 3 走前 | 4 走前 |\n`;
       output += `| --- | --- | --- | --- | --- | --- |\n`;
       for (const h of data.horses) {
         const pr = h.prevResults || [];
         const cols = [h.horseNumber || "", h.horseName || ""];
         for (let i = 0; i < 4; i++) {
-          cols.push(pr[i] ? `${pr[i].rank || ""}着 ${pr[i].raceName || ""}` : "-");
+          cols.push(pr[i] ? `${pr[i].rank || ""}${tr("着","")} ${pr[i].raceName || ""}` : "-");
         }
         output += `| ${cols.join(" | ")} |\n`;
       }
@@ -1151,79 +1236,24 @@
 
   // --- CSV ---
   function formatCSV(data) {
-    const ri = data.raceInfo || {};
-    const isResult = !!ri.isResult;
-    let output = "";
-
-    output += `# ${ri.raceName || "レース"},${ri.date || ""},${ri.postTime || ""},${ri.track || ""},${ri.meeting || ""},${ri.distance || ""},${ri.surface || ""},${ri.direction || ""},${ri.condition || ""},${ri.raceClass || ""},${ri.headCount || ""}\n`;
-
-    if (isResult) {
-      const headers = ["着順", "枠番", "馬番", "馬名", "性齢", "斤量", "騎手", "タイム", "着差", "通過順", "上がり 3F", "単勝オッズ", "人気", "馬体重", "調教師"];
-      output += headers.join(",") + "\n";
-
-      for (const h of data.horses) {
-        const row = [
-          h.finishPosition || "",
-          h.bracketNumber || "",
-          h.horseNumber || "",
-          csvEscape(h.horseName || ""),
-          h.sexAge || "",
-          h.weight || "",
-          csvEscape(h.jockey || ""),
-          h.time || "",
-          csvEscape(h.margin || ""),
-          h.passage || "",
-          h.lastThreeF || "",
-          h.odds || "",
-          h.popularity || "",
-          csvEscape(h.bodyWeight || ""),
-          csvEscape(h.trainer || ""),
-        ];
-        output += row.join(",") + "\n";
-      }
-    } else {
-      const headers = ["枠番", "馬番", "馬名", "性齢", "斤量", "騎手", "調教師", "馬体重", "単勝オッズ", "人気"];
-      output += headers.join(",") + "\n";
-
-      for (const h of data.horses) {
-        const row = [
-          h.bracketNumber || "",
-          h.horseNumber || "",
-          csvEscape(h.horseName || ""),
-          h.sexAge || "",
-          h.weight || "",
-          csvEscape(h.jockey || ""),
-          csvEscape(h.trainer || ""),
-          csvEscape(h.bodyWeight || ""),
-          h.odds || "",
-          h.popularity || "",
-        ];
-        output += row.join(",") + "\n";
-      }
-    }
-
-    return output;
-  }
-
-  function csvEscape(val) {
-    if (typeof val !== "string") return val;
-    if (val.includes(",") || val.includes('"') || val.includes("\n")) {
-      return '"' + val.replace(/"/g, '""') + '"';
-    }
-    return val;
+    const r = data.raceInfo || {};
+    const meta = ["# " + (r.raceName || tr("レース","Race")), r.date, r.postTime, r.track,
+      r.meeting, r.distance, r.surface, r.direction, r.condition, r.raceClass, r.headCount];
+    return RaceExport.csvLine(meta) + "\n" + RaceExport.table(data, true, prefs, true);
   }
 
   // --- AI Analysis Prompt ---
   function formatAI(data) {
     const ri = data.raceInfo || {};
     const isResult = !!ri.isResult;
+    if (isPro && prefs.prompt && currentAITemplate === "custom")
+      return prefs.prompt + "\n\n" + formatMarkdown(data);
     const tpl = AI_TEMPLATES[currentAITemplate];
-
-    // Fallback if template doesn't match result/shutuba
-    const fallbackKey = isResult ? "review" : "general";
-    const activeTpl = (tpl && tpl.forResult === isResult) ? tpl : AI_TEMPLATES[fallbackKey];
-
-    let output = activeTpl.prompt(ri);
+    const key = tpl && tpl.forResult === isResult && (tpl.free || isPro)
+      ? currentAITemplate : (isResult ? "review" : "general");
+    let output = prefs.en
+      ? englishPrompts[key] + " Use only the supplied data. Flag missing information. Answer in English.\n\n"
+      : AI_TEMPLATES[key].prompt(ri);
     output += formatMarkdown(data);
 
     return output;
@@ -1238,7 +1268,7 @@
       const ri = data.raceInfo || {};
       const entry = {
         id: Date.now(),
-        raceName: ri.raceName || "レース名不明",
+        raceName: ri.raceName || tr("レース名不明", "Unknown race"),
         track: ri.track || "",
         raceNumber: ri.raceNumber || "",
         date: ri.date || "",
@@ -1280,16 +1310,15 @@
 
         const metaEl = document.createElement("span");
         metaEl.className = "history-item-meta";
-        metaEl.textContent = `${entry.horseCount}頭`;
+        metaEl.textContent = `${entry.horseCount}${tr("頭"," runners")}`;
 
         item.appendChild(nameEl);
         item.appendChild(metaEl);
 
         item.addEventListener("click", () => {
-          extractedData = entry.data;
-          formattedOutput = formatData(extractedData, currentFormat);
+          if (!entry.data) return;
+          formatSection.style.display = "block";
           showExtractSuccessFromHistory(entry);
-          showPreview(formattedOutput);
         });
 
         historyList.appendChild(item);
@@ -1301,7 +1330,7 @@
 
   function showExtractSuccessFromHistory(entry) {
     statusBanner.className = "status-banner supported";
-    statusText.textContent = "履歴から復元";
+    statusText.textContent = tr("履歴から復元", "Restored from history");
     btnExtract.disabled = false;
 
     raceName.textContent = entry.raceName;
@@ -1309,13 +1338,13 @@
       .filter(Boolean)
       .join(" / ");
     raceDetail.textContent = details;
-    horseCount.textContent = `${entry.horseCount} 頭`;
+    horseCount.textContent = `${entry.horseCount} ${tr("頭","runners")}`;
     raceSummary.classList.add("visible");
     // 履歴には全頭データ(entry.data)があるので復元し、コピー・収集を可能にする
     if (entry.data) {
       extractedData = entry.data;
-      formattedOutput = formatData(entry.data, currentFormat);
-      showPreview(formattedOutput);
+      refreshOutput();
+      showPendingDrawNotice(entry.data);
     }
     btnCopy.classList.add("visible");
     if (btnCollect) btnCollect.style.display = "block";
@@ -1380,7 +1409,7 @@
       "ai-usage-info" + (count >= AI_FREE_LIMIT ? " limit-reached" : "");
 
     if (count >= AI_FREE_LIMIT) {
-      info.innerHTML = `今月の AI プロンプト上限（${AI_FREE_LIMIT}回）に達しました。<br><a href="#" id="usageBuyLink">Pro にアップグレード &rarr;</a>`;
+      info.innerHTML = prefs.en ? 'Monthly limit reached. <a href="#" id="usageBuyLink">Upgrade</a>' : `今月の AI プロンプト上限（${AI_FREE_LIMIT}回）に達しました。<br><a href="#" id="usageBuyLink">Pro にアップグレード &rarr;</a>`;
       aiTemplateSection.appendChild(info);
       const link = info.querySelector("#usageBuyLink");
       if (link) {
@@ -1390,7 +1419,7 @@
         });
       }
     } else {
-      info.innerHTML = `今月の使用回数: <span class="usage-count">${count} / ${AI_FREE_LIMIT}</span> 回`;
+      info.innerHTML = prefs.en ? `Copies this month: ${count} / ${AI_FREE_LIMIT}` : `今月の使用回数: <span class="usage-count">${count} / ${AI_FREE_LIMIT}</span> 回`;
       aiTemplateSection.appendChild(info);
     }
   }

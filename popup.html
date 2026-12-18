@@ -17,13 +17,26 @@
       <circle cx="14" cy="10" r="1.5" fill="#fff"/>
     </svg>
     <h1>Keiba Race Data Formatter</h1>
-    <span class="version">v1.4.0</span>
+    <span class="version"></span>
   </div>
 
   <!-- Main Content -->
   <div class="content">
 
     <!-- Status Banner -->
+    <div class="preferences">
+      <select id="language" aria-label="Language / 表示言語"><option value="ja">日本語</option><option value="en">English</option></select>
+      <details id="prefs"><summary>出力設定</summary>
+        <fieldset id="options">
+          <legend>メイン表の列・馬名は固定</legend>
+          <div id="columns"></div>
+          <label for="instructions">自作の指示文（AI で選択）</label>
+          <textarea maxlength="4000" rows="4" id="instructions"></textarea>
+          <button type="button" id="savePrefs">端末に保存</button>
+          <span id="saveStatus" role="status"></span>
+        </fieldset>
+      </details>
+    </div>
     <div id="statusBanner" class="status-banner loading">
       <span class="status-dot"></span>
       <span id="statusText">ページを確認中...</span>
@@ -46,7 +59,7 @@
         <button id="btnOpenNar" class="gs-btn gs-btn-primary">今日の地方競馬を開く</button>
         <button id="btnOpenJra" class="gs-btn">今日の中央競馬を開く</button>
       </div>
-      <a href="https://note.com/love_love_keiba/n/n986f65109537" target="_blank" rel="noopener" class="gs-guide">
+      <a href="guide.html" target="_blank" rel="noopener" class="gs-guide">
         &#128214; 使い方をもう少し詳しく見る
       </a>
     </div>
@@ -64,6 +77,7 @@
       <div class="format-options">
         <button class="format-btn active" data-format="markdown">Markdown</button>
         <button class="format-btn pro-only" data-format="csv">CSV <span class="pro-badge">PRO</span></button>
+        <button class="format-btn pro-only" data-format="json">JSON <span class="pro-badge">PRO</span></button>
         <button class="format-btn" data-format="ai">AI 分析用</button>
       </div>
     </div>
@@ -107,13 +121,13 @@
       <div class="uc-benefits">
         <div class="uc-benefit">複数レースを収集してまとめて出力（今日の1本を選ぶ）</div>
         <div class="uc-benefit">AI プロンプト無制限（無料は月 3 回）</div>
-        <div class="uc-benefit">専用プロンプト 5 種：展開・穴馬・血統・馬場・次走</div>
-        <div class="uc-benefit">CSV 出力（Excel・分析ツールへ）</div>
+        <div class="uc-benefit">専用プロンプト 6 種・自作の指示文を保存</div>
+        <div class="uc-benefit">CSV・JSON 出力、列の選択</div>
         <div class="uc-benefit">拡張データ：調教師・馬体重・血統・前走成績</div>
       </div>
       <div class="uc-price">
-        <div class="uc-price-main">$14.99 <span class="uc-price-yen">（約 2,200 円）買い切り</span></div>
-        <div class="uc-price-sub">月額なし・今後のアップデートも無料。競馬新聞 4 部分の値段で、ずっと使えます。</div>
+        <div class="uc-price-main">$14.99 <span class="uc-price-yen">買い切り</span></div>
+        <div class="uc-price-sub">月額なし。決済前に販売ページで価格をご確認ください。</div>
       </div>
       <button id="btnUpgradeBuy" class="uc-buy">Pro を購入する &rarr;</button>
       <div class="uc-trust">決済は Payhip（海外の決済代行）。カード情報が拡張に渡ることはありません。</div>
@@ -127,7 +141,7 @@
     <div class="actions">
       <button id="btnExtract" class="btn-extract" disabled>データ抽出</button>
       <button id="btnCopy" class="btn-copy">クリップボードにコピー</button>
-      <button id="btnDownloadCsv" class="btn-copy" style="display:none;">CSV ダウンロード</button>
+      <button id="btnDownloadCsv" class="btn-copy">CSV ダウンロード</button>
       <button id="btnCollect" class="btn-collect" style="display:none;">&#43; このレースを収集に追加 <span class="pro-badge">PRO</span></button>
     </div>
 
@@ -164,10 +178,11 @@
 
   <!-- Footer -->
   <div class="footer">
-    <a href="https://note.com/love_love_keiba/n/n986f65109537" target="_blank" rel="noopener" class="guide-link">&#128214; 使い方ガイド（どのページで使う？）</a>
+    <a href="guide.html" target="_blank" rel="noopener" class="guide-link">&#128214; 使い方ガイド（どのページで使う？）</a>
     <div class="footer-note">DOM 読み取り専用 &mdash; データは外部送信されません</div>
   </div>
 
+  <script src="exports.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

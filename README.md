@@ -8,7 +8,7 @@ One-click copy of formatted race data from Japanese horse racing websites. For A
 ## Features
 
 - **One-click extraction** — Extract race data from the page you're viewing
-- **3 output formats** — Markdown table, CSV, AI analysis prompt
+- **4 output formats** — Markdown table, CSV, JSON, AI analysis prompt
 - **AI-ready prompts** — Paste directly into ChatGPT / Claude for race predictions or reviews
 - **Dark theme UI** — Clean popup interface
 - **Privacy-first** — DOM read-only, no data sent externally
@@ -72,16 +72,21 @@ Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/kei
 
 1. Navigate to a supported race page
 2. Click the extension icon
-3. Select your output format (Markdown / CSV / AI)
+3. Select your output format (Markdown / CSV / JSON / AI)
 4. Click **Data Extract**
 5. Click **Copy to Clipboard**
 6. Paste into ChatGPT, Claude, spreadsheet, or anywhere
 
 ## Free vs Pro
 
+Version 1.6.0 saves language and format on this device. Names and original values remain in Japanese. Free allows three AI copy actions per month. Select Pro export settings to choose main table fields and save custom instructions. JSON uses stable keys.
+
 | Feature | Free | Pro |
 |---|---|---|
 | Markdown output | ○ | ○ |
+| English and Japanese UI and labels | ○ | ○ |
+| JSON, column selection, custom instructions | - | ○ |
+| Checklist prompt | - | ○ |
 | CSV output | - | ○ |
 | AI prompt — General analysis (総合分析) | ○ | ○ |
 | AI prompt — Race review (レース回顧) | ○ | ○ |
@@ -101,7 +106,7 @@ Standard table format. Copy-paste into any Markdown-compatible tool.
 Comma-separated values. Open directly in Excel or Google Sheets. Includes all data fields.
 
 ### AI Analysis Prompt
-Select from 7 prompt templates optimized for different analysis styles. Free users get General Analysis and Race Review. Pro unlocks 5 additional specialized templates.
+Select from 8 prompt templates optimized for different analysis styles. Free users get General Analysis and Race Review. Pro unlocks 6 additional specialized templates and one editable custom prompt.
 
 ## Technical Details
 

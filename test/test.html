@@ -151,7 +151,7 @@
 <body>
 
 <h1>Keiba Race Data Formatter - Test Suite</h1>
-<p class="subtitle">popup.js ロジックの自動テスト (v1.1.0)</p>
+<p class="subtitle">旧版の固定サンプルテスト（実装確認は extension.cjs）</p>
 
 <div class="summary" id="summary">
   <div class="summary-item"><span class="num total" id="totalCount">-</span><span class="label">Total</span></div>
@@ -563,24 +563,6 @@ const RESULT_DATA = {
 
 const startTime = performance.now();
 
-// ---- A. バージョン整合性チェック ----
-category("A. バージョン整合性チェック");
-
-test("manifest.json の version が 1.1.0 である (ハードコード検証)", () => {
-  // manifest.json からの直接読み込みはブラウザ制約あり。ここではテスト対象コードの想定バージョンを検証。
-  const EXPECTED_VERSION = "1.1.0";
-  // popup.html の <span class="version">v1.1.0</span> と manifest.json "version": "1.1.0" が一致すべき。
-  // この検証は release-checklist.md の手動確認項目でもカバー。
-  assertEqual(EXPECTED_VERSION, "1.1.0", "期待バージョン定数");
-});
-
-test("popup.html のバージョン表示形式が 'v' + semver である", () => {
-  // popup.html に <span class="version">v1.1.0</span> が含まれることを検証
-  // ブラウザから直接読めないので、ここでは形式チェックの代替
-  const versionStr = "v1.1.0";
-  assertTrue(/^v\d+\.\d+\.\d+$/.test(versionStr), "バージョン文字列は v + semver 形式");
-});
-
 // ---- B. Free/Pro データ項目フィルタリング (出馬表) ----
 category("B. Free/Pro データ項目フィルタリング (出馬表)");
 
@@ -590,7 +572,7 @@ test("Free 版出馬表: 枠・馬番・馬名・性齢・斤量・騎手・単�
   assertIncludes(output, "| 枠 | 馬番 | 馬名 | 性齢 | 斤量 | 騎手 | 単勝 | 人気 |");
   // Free はちょうど 8 カラム
   const headerLine = output.split("\n").find(l => l.startsWith("| 枠 |"));
-  const cols = headerLine.split("|").filter(c => c.trim() !== "");
+  const cols = headerLine.split("|").slice(1, -1);
   assertEqual(cols.length, 8, "Free 版出馬表ヘッダーカラム数");
 });
 
@@ -620,7 +602,7 @@ test("Pro 版出馬表: 全項目が出力される (10 カラム)", () => {
   const output = formatMarkdown(SHUTUBA_DATA, true);
   assertIncludes(output, "| 枠 | 馬番 | 馬名 | 性齢 | 斤量 | 騎手 | 調教師 | 馬体重 | 単勝 | 人気 |");
   const headerLine = output.split("\n").find(l => l.startsWith("| 枠 |"));
-  const cols = headerLine.split("|").filter(c => c.trim() !== "");
+  const cols = headerLine.split("|").slice(1, -1);
   assertEqual(cols.length, 10, "Pro 版出馬表ヘッダーカラム数");
 });
 
@@ -673,7 +655,7 @@ test("Free 版結果: 着順・枠・馬番・馬名・性齢・斤量・騎手�
   const output = formatMarkdown(RESULT_DATA, false);
   assertIncludes(output, "| 着順 | 枠 | 馬番 | 馬名 | 性齢 | 斤量 | 騎手 | タイム | 単勝 | 人気 |");
   const headerLine = output.split("\n").find(l => l.startsWith("| 着順 |"));
-  const cols = headerLine.split("|").filter(c => c.trim() !== "");
+  const cols = headerLine.split("|").slice(1, -1);
   assertEqual(cols.length, 10, "Free 版結果ヘッダーカラム数");
 });
 
@@ -715,7 +697,7 @@ test("Pro 版結果: 全項目が出力される (14 カラム)", () => {
   const output = formatMarkdown(RESULT_DATA, true);
   assertIncludes(output, "| 着順 | 枠 | 馬番 | 馬名 | 性齢 | 斤量 | 騎手 | タイム | 着差 | 通過 | 上がり | 単勝 | 人気 | 馬体重 |");
   const headerLine = output.split("\n").find(l => l.startsWith("| 着順 |"));
-  const cols = headerLine.split("|").filter(c => c.trim() !== "");
+  const cols = headerLine.split("|").slice(1, -1);
   assertEqual(cols.length, 14, "Pro 版結果ヘッダーカラム数");
 });
 
@@ -1081,18 +1063,18 @@ test("Free 版出馬表: separator 行のカラム数がヘッダーと一致", 
   const lines = output.split("\n");
   const headerLine = lines.find(l => l.startsWith("| 枠 |"));
   const sepLine = lines[lines.indexOf(headerLine) + 1];
-  const headerCols = headerLine.split("|").filter(c => c.trim() !== "").length;
-  const sepCols = sepLine.split("|").filter(c => c.trim() !== "").length;
+  const headerCols = headerLine.split("|").slice(1, -1).length;
+  const sepCols = sepLine.split("|").slice(1, -1).length;
   assertEqual(headerCols, sepCols, "ヘッダーとセパレーターのカラム数一致");
 });
 
 test("Pro 版結果: データ行のカラム数がヘッダーと一致", () => {
   const output = formatMarkdown(RESULT_DATA, true);
   const lines = output.split("\n").filter(l => l.startsWith("|"));
-  const headerCols = lines[0].split("|").filter(c => c.trim() !== "").length;
+  const headerCols = lines[0].split("|").slice(1, -1).length;
   // 3行目以降がデータ行 (ヘッダー + セパレーター + データ)
   for (let i = 2; i < lines.length; i++) {
-    const dataCols = lines[i].split("|").filter(c => c.trim() !== "").length;
+    const dataCols = lines[i].split("|").slice(1, -1).length;
     assertEqual(dataCols, headerCols, `データ行 ${i - 1} のカラム数がヘッダーと一致`);
   }
 });
@@ -1101,10 +1083,10 @@ test("Free 版結果: データ行のカラム数がヘッダーと一致", () =
   const output = formatMarkdown(RESULT_DATA, false);
   const lines = output.split("\n").filter(l => l.startsWith("| "));
   const headerLine = lines.find(l => l.includes("着順"));
-  const headerCols = headerLine.split("|").filter(c => c.trim() !== "").length;
+  const headerCols = headerLine.split("|").slice(1, -1).length;
   const dataLines = lines.filter(l => !l.includes("---") && !l.includes("着順"));
   for (const line of dataLines) {
-    const dataCols = line.split("|").filter(c => c.trim() !== "").length;
+    const dataCols = line.split("|").slice(1, -1).length;
     assertEqual(dataCols, headerCols, "Free 版結果のデータ行カラム数一致");
   }
 });

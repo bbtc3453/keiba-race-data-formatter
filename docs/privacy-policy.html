@@ -28,7 +28,7 @@
 <body>
 
 <h1>Keiba Race Data Formatter - Privacy Policy</h1>
-<p class="updated">Last updated: 2026-03-22</p>
+<p class="updated">Last updated: 2026-12-18</p>
 
 <h2>Overview</h2>
 <p>Keiba Race Data Formatter (the "Extension") is a Chrome browser extension that formats horse racing data from web pages the user is actively viewing. This privacy policy explains what data the Extension accesses, how it is used, and how it is protected.</p>
@@ -37,7 +37,7 @@
 <h3>Data the Extension Accesses</h3>
 <table>
   <tr><th>Data Type</th><th>Purpose</th><th>Stored?</th><th>Sent Externally?</th></tr>
-  <tr><td>Page DOM content</td><td>Extract and format horse racing data from the active tab</td><td>No</td><td>No</td></tr>
+  <tr><td>Extracted race records</td><td>Extract and format horse racing data from the active tab</td><td>Locally</td><td>No</td></tr>
   <tr><td>License key</td><td>Verify Pro license activation</td><td>Yes (locally)</td><td>No</td></tr>
   <tr><td>License status</td><td>Remember Pro activation state</td><td>Yes (locally)</td><td>No</td></tr>
   <tr><td>Anonymous usage counters</td><td>Count in-extension actions (e.g. popup opens, format clicks) to improve the product</td><td>Yes (locally)</td><td>No</td></tr>
@@ -48,7 +48,7 @@
   <li>The Extension reads the DOM (Document Object Model) of web pages you are actively viewing.</li>
   <li>This data is processed entirely within your browser.</li>
   <li>Extracted data is copied to your clipboard only when you explicitly click the "Copy" button.</li>
-  <li><strong>No page content is stored, cached, or transmitted to any external server.</strong></li>
+  <li><strong>The last ten extracts and races you collect are kept locally. Clear history and collections separately. Language, format, column choices, local usage counters and saved prompt text also stay in this browser. Removing the extension does not erase your exported files.</strong></li>
 </ul>
 
 <h3>License Information</h3>
@@ -70,7 +70,8 @@
   <tr><td><code>activeTab</code></td><td>Access the current tab's page content when the user clicks the extension icon</td></tr>
   <tr><td><code>scripting</code></td><td>Execute the data extraction script on the active page</td></tr>
   <tr><td><code>clipboardWrite</code></td><td>Copy formatted data to the user's clipboard</td></tr>
-  <tr><td><code>storage</code></td><td>Store license activation status and anonymous local usage counters</td></tr>
+  <tr><td><code>downloads</code></td><td>Save a CSV at your request</td></tr>
+  <tr><td><code>storage</code></td><td>Save preferences, history, collections, usage counters and license state locally</td></tr>
 </table>
 
 <h2>Data the Extension Does NOT Collect</h2>
@@ -83,7 +84,7 @@
 </ul>
 
 <h2>Third-Party Services</h2>
-<p>The Extension does not communicate with any third-party services. All data processing and license validation occurs locally within your browser.</p>
+<p>No race data is sent automatically. Opening external links such as Payhip takes you to that site under its own privacy policy. All data processing and license validation occurs locally within your browser.</p>
 
 <h2>Data Storage</h2>
 <ul>

@@ -1,6 +1,6 @@
 # Keiba Race Data Formatter - Privacy Policy
 
-Last updated: 2026-03-22
+Last updated: 2026-12-18
 
 ## Overview
 
@@ -12,7 +12,7 @@ Keiba Race Data Formatter (the "Extension") is a Chrome browser extension that f
 
 | Data Type | Purpose | Stored? | Sent Externally? |
 |---|---|---|---|
-| Page DOM content | Extract and format horse racing data from the active tab | No | No |
+| Extracted race records | Extract and format horse racing data from the active tab | Locally | No |
 | License key | Verify Pro license activation | Yes (locally) | No |
 | License status | Remember Pro activation state | Yes (locally) | No |
 
@@ -21,7 +21,7 @@ Keiba Race Data Formatter (the "Extension") is a Chrome browser extension that f
 - The Extension reads the DOM (Document Object Model) of web pages you are actively viewing.
 - This data is processed entirely within your browser.
 - Extracted data is copied to your clipboard only when you explicitly click the "Copy" button.
-- **No page content is stored, cached, or transmitted to any external server.**
+- **The last ten extracts and races you collect are kept locally. Clear history and collections separately. Language, format, column choices, local usage counters and saved prompt text also stay in this browser. Removing the extension does not erase your exported files.**
 
 ### License Information
 
@@ -35,19 +35,20 @@ Keiba Race Data Formatter (the "Extension") is a Chrome browser extension that f
 | `activeTab` | Access the current tab's page content when the user clicks the extension icon |
 | `scripting` | Execute the data extraction script on the active page |
 | `clipboardWrite` | Copy formatted data to the user's clipboard |
-| `storage` | Store license activation status locally |
+| `downloads` | Save a CSV at your request |
+| `storage` | Save preferences, history, collections, usage counters and license state locally |
 
 ## Data the Extension Does NOT Collect
 
 - Personal information (name, email, address)
 - Browsing history
 - Cookies or session data
-- Analytics or usage tracking data
+- Analytics transmitted to external services
 - Data from pages other than supported horse racing sites
 
 ## Third-Party Services
 
-The Extension does not communicate with any third-party services. All data processing and license validation occurs locally within your browser.
+No race data is sent automatically. Opening external links such as Payhip takes you to that site under its own privacy policy. All data processing and license validation occurs locally within your browser.
 
 ## Data Storage
 
