@@ -35,6 +35,13 @@
       ],
       "js": ["content-jra.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://keirin.jp/*"
+      ],
+      "js": ["content-keirin.js"],
+      "run_at": "document_idle"
     }
   ]
 }
